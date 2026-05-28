@@ -7,7 +7,9 @@ import com.llmengine.app.data.model.AppSettings
 import com.llmengine.app.data.model.ChatMessage
 import com.llmengine.app.data.model.SearchSource
 import com.llmengine.app.data.preferences.SecurePreferences
+import com.llmengine.app.data.model.SearchProvider
 import com.llmengine.app.data.search.BraveSearchClient
+import com.llmengine.app.data.search.TavilySearchClient
 import com.llmengine.app.download.ModelDownloadManager
 import com.llmengine.app.inference.InferenceManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +27,8 @@ class ChatViewModel : ViewModel() {
     private val prefs = SecurePreferences(context)
     private val downloadManager = ModelDownloadManager(context)
     private val inferenceManager = InferenceManager()
-    private val searchClient = BraveSearchClient()
+    private val braveSearchClient = BraveSearchClient()
+    private val tavilySearchClient = TavilySearchClient()
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -73,11 +76,26 @@ class ChatViewModel : ViewModel() {
                 var sources: List<SearchSource> = emptyList()
 
                 // Perform web search if enabled and API key is available
-                if (settings.webSearchEnabled && prefs.hasBraveApiKey()) {
-                    val apiKey = prefs.getBraveApiKey()!!
-                    val results = searchClient.search(userText, apiKey)
+                if (settings.webSearchEnabled) {
+                    val results = when (settings.searchProvider) {
+                        SearchProvider.TAVILY -> {
+                            if (prefs.hasTavilyApiKey()) {
+                                val apiKey = prefs.getTavilyApiKey()!!
+                                tavilySearchClient.search(userText, apiKey)
+                            } else emptyList()
+                        }
+                        SearchProvider.BRAVE -> {
+                            if (prefs.hasBraveApiKey()) {
+                                val apiKey = prefs.getBraveApiKey()!!
+                                braveSearchClient.search(userText, apiKey)
+                            } else emptyList()
+                        }
+                    }
                     if (results.isNotEmpty()) {
-                        searchContext = searchClient.formatResultsAsContext(results)
+                        searchContext = when (settings.searchProvider) {
+                            SearchProvider.TAVILY -> tavilySearchClient.formatResultsAsContext(results)
+                            SearchProvider.BRAVE -> braveSearchClient.formatResultsAsContext(results)
+                        }
                         sources = results.map { result ->
                             SearchSource(
                                 title = result.title,

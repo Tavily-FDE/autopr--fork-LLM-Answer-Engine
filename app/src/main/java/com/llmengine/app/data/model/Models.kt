@@ -51,6 +51,11 @@ data class SearchSource(
     val snippet: String
 )
 
+enum class SearchProvider(val label: String) {
+    BRAVE("Brave Search"),
+    TAVILY("Tavily Search")
+}
+
 /**
  * Application settings stored locally.
  */
@@ -59,7 +64,8 @@ data class AppSettings(
     val temperature: Float = 0.7f,
     val cpuThreads: Int = 4,
     val memoryMode: MemoryMode = MemoryMode.BALANCED,
-    val webSearchEnabled: Boolean = false
+    val webSearchEnabled: Boolean = false,
+    val searchProvider: SearchProvider = SearchProvider.BRAVE
 )
 
 enum class MemoryMode(val label: String) {
